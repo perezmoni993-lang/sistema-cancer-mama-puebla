@@ -1,0 +1,70 @@
+services:
+
+  postgres:
+    image: postgres:16
+    container_name: cancer_puebla_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api-estadistica:
+    build:
+      context: ../..
+      dockerfile: backend/api-estadistica/Dockerfile
+    container_name: cancer_api_estadistica
+    restart: unless-stopped
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api-imagenes:
+    build:
+      context: ../..
+      dockerfile: backend/api-imagenes/Dockerfile
+    container_name: cancer_api_imagenes
+    restart: unless-stopped
+    environment:
+      CNN_URL: http://ml-cnn:8000
+    ports:
+      - "127.0.0.1:8002:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ml-cnn:
+        condition: service_started
+
+  ml-cnn:
+    build:
+      context: ../..
+      dockerfile: ml/cnn/Dockerfile
+    image: cancer-ml-cnn:1.0
+    container_name: cancer_ml_cnn
+    restart: unless-stopped
+    environment:
+      MODEL_PATH: /models/mejor_modelo.keras
+    volumes:
+      - ../../ml/cnn/resultados:/models:ro
+    ports:
+      - "127.0.0.1:8003:8000"
+
+volumes:
+  postgres_data:

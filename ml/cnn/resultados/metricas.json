@@ -1,0 +1,11 @@
+{
+    "accuracy": 0.8443616029822927,
+    "precision": 0.831858407079646,
+    "recall": 0.9804432855280313,
+    "f1_score": 0.9000598444045482,
+    "imagenes_entrenamiento": 5448,
+    "imagenes_validacion": 1388,
+    "imagenes_prueba": 1073,
+    "tamano_imagen": "160x160",
+    "epocas_ejecutadas": 8
+}

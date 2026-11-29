@@ -1,0 +1,49 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Variables y credenciales
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Datos privados y temporales
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Modelos entrenados
+*.h5
+*.keras
+*.pt
+*.pth
+*.pkl
+
+# Logs
+*.log
+logs/
+
+# Frontend
+node_modules/
+dist/
+build/
+
+# Sistema
+.DS_Store
+Thumbs.db
+# Archivos de respaldo
+*.backup
+*.backup-*
+*.bak
+*.swp
+*.backup*

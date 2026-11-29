@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Cáncer de Mama Puebla</title>
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+
+<header class="header">
+    <div class="brand">
+        <div class="logo">♥</div>
+        <div>
+            <h2 data-i18n="brand">MamaCare Puebla</h2>
+            <span data-i18n="subtitle">Sistema inteligente de análisis</span>
+        </div>
+    </div>
+
+    <select id="language" aria-label="Seleccionar idioma">
+        <option value="es">Español</option>
+        <option value="en">English</option>
+    </select>
+</header>
+
+<main>
+
+    <section class="hero">
+        <div class="hero-text">
+            <span class="tag" data-i18n="tag">TECNOLOGÍA E INTELIGENCIA ARTIFICIAL</span>
+
+            <h1 data-i18n="welcome">
+                Sistema de Predicción de Cáncer de Mama para Puebla
+            </h1>
+
+            <p data-i18n="description">
+                Plataforma para el análisis de indicadores estadísticos
+                y la validación de imágenes histopatológicas mediante
+                herramientas de inteligencia artificial.
+            </p>
+
+            <a href="#analisis" class="main-button" data-i18n="explore">
+                Explorar plataforma
+            </a>
+        </div>
+
+        <div class="hero-decoration">
+            <div class="heart">♥</div>
+            <p data-i18n="awareness">Prevención, investigación y tecnología</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-heading">
+            <span data-i18n="overview">PANEL GENERAL</span>
+            <h2 data-i18n="overviewTitle">Estado del sistema</h2>
+        </div>
+
+        <div class="cards">
+            <article class="card">
+                <div class="card-icon">📊</div>
+                <h3 data-i18n="statistics">API Estadística</h3>
+                <p id="stats-status" data-i18n="checking">Comprobando conexión...</p>
+                <a href="/api/estadistica/docs/es"
+                   target="_blank" data-i18n="viewApi">Consultar API</a>
+            </article>
+
+            <article class="card">
+                <div class="card-icon">🔬</div>
+                <h3 data-i18n="images">API de Imágenes</h3>
+                <p id="images-status" data-i18n="checking">Comprobando conexión...</p>
+                <a href="/api/imagenes/docs/es"
+                   target="_blank" data-i18n="viewApi">Consultar API</a>
+            </article>
+
+            <article class="card">
+                <div class="card-icon">🗄️</div>
+                <h3 data-i18n="database">Base de datos</h3>
+                <p data-i18n="databaseText">PostgreSQL integrado en el servidor</p>
+                <span class="status">Docker</span>
+            </article>
+        </div>
+    </section>
+
+    <section class="section" id="analisis">
+        <div class="section-heading">
+            <span data-i18n="analysis">ANÁLISIS</span>
+            <h2 data-i18n="analysisTitle">Análisis de imágenes</h2>
+            <p data-i18n="analysisDescription">
+                Selecciona una imagen histopatológica JPG o PNG para analizarla mediante el modelo de inteligencia artificial CNN.
+            </p>
+        </div>
+
+        <div class="upload-box">
+            <div class="upload-icon">🩷</div>
+
+            <h3 data-i18n="uploadTitle">Cargar imagen</h3>
+
+            <p data-i18n="uploadDescription">
+                Selecciona una imagen desde tu dispositivo.
+            </p>
+
+            <input type="file" id="imageInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+
+            <button class="main-button" id="uploadButton" data-i18n="validate">
+                Analizar imagen
+            </button>
+
+            <div id="image-result" class="result" aria-live="polite"></div>
+        </div>
+
+        <p class="notice" data-i18n="notice">
+            Importante: los resultados son experimentales y no constituyen un diagnóstico médico.
+        </p>
+    </section>
+
+    <section class="section about">
+        <div class="section-heading">
+            <span data-i18n="about">ACERCA DEL PROYECTO</span>
+            <h2 data-i18n="aboutTitle">Tecnología al servicio de la investigación</h2>
+        </div>
+
+        <p data-i18n="aboutText">
+            Este proyecto integra procesamiento de datos, análisis estadístico,
+            almacenamiento en PostgreSQL y servicios independientes para
+            el manejo de imágenes histopatológicas.
+        </p>
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 MamaCare Puebla | <span data-i18n="footer">Proyecto académico de investigación</span></p>
+</footer>
+
+<script src="js/app.js?v=20261128-2"></script>
+
+</body>
+</html>
