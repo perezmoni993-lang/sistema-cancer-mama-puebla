@@ -101,6 +101,21 @@ def pagina_swagger(idioma):
         font-family:Arial,sans-serif;
         border-bottom:5px solid #F5B6CE;
     ">
+        <a href="/"
+           style="
+               margin-right:auto;
+               display:inline-block;
+               padding:11px 18px;
+               background:#6A103F;
+               color:white;
+               text-decoration:none;
+               font-weight:bold;
+               border-radius:9px;
+               border:1px solid #F5B6CE;
+           ">
+            {"← Volver a MamaCare Puebla" if idioma == "es" else "← Back to MamaCare Puebla"}
+        </a>
+
         <label for="idioma"><b>{etiqueta}</b></label>
         <select id="idioma"
             onchange="window.location.href=this.value"
@@ -120,7 +135,7 @@ def pagina_swagger(idioma):
     from fastapi.openapi.docs import get_swagger_ui_html
 
     html = get_swagger_ui_html(
-        openapi_url=f"/openapi-{idioma}.json",
+        openapi_url=f"/api/estadistica/openapi-{idioma}.json",
         title=titulo
     )
 
@@ -160,3 +175,138 @@ def docs():
 @app.get("/docs/{idioma}", include_in_schema=False)
 def docs_idioma(idioma: str):
     return pagina_swagger(idioma)
+
+# ==========================================
+# CONSULTAS ESTADISTICAS - MAMACARE PUEBLA
+# ==========================================
+
+import os
+import psycopg
+from psycopg.rows import dict_row
+
+
+def obtener_conexion():
+    return psycopg.connect(
+        host=os.getenv("DB_HOST", "postgres"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        dbname=os.getenv("DB_NAME"),
+        user=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD"),
+        row_factory=dict_row
+    )
+
+
+@app.get("/health/db", tags=["Estadisticas"])
+def verificar_base_datos():
+    try:
+        with obtener_conexion() as conexion:
+            with conexion.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+
+        return {
+            "status": "ok",
+            "database": "PostgreSQL",
+            "mensaje": "Conexion establecida correctamente"
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Error de conexion con PostgreSQL: {str(error)}"
+        )
+
+
+@app.get("/indicadores", tags=["Estadisticas"])
+def obtener_indicadores():
+    try:
+        with obtener_conexion() as conexion:
+            with conexion.cursor() as cursor:
+                cursor.execute("""
+                    SELECT
+                        municipio,
+                        anio,
+                        indicador,
+                        valor::float AS valor,
+                        unidad
+                    FROM estadisticas_municipales
+                    ORDER BY anio, id
+                """)
+
+                datos = cursor.fetchall()
+
+        return {
+            "proyecto": "MamaCare Puebla",
+            "total_indicadores": len(datos),
+            "datos": datos
+        }
+
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error))
+
+
+@app.get("/histopatologia", tags=["Estadisticas"])
+def obtener_histopatologia(anio: int = 2025):
+    try:
+        with obtener_conexion() as conexion:
+            with conexion.cursor() as cursor:
+                cursor.execute("""
+                    SELECT
+                        municipio,
+                        anio,
+                        indicador AS categoria,
+                        valor::float AS casos,
+                        ROUND(
+                            valor * 100.0 /
+                            NULLIF(SUM(valor) OVER (), 0),
+                            2
+                        )::float AS porcentaje
+                    FROM estadisticas_municipales
+                    WHERE anio = %s
+                      AND indicador NOT IN (
+                          'Total de registros reportados'
+                      )
+                      AND indicador NOT LIKE 'Plan de tratamiento:%%'
+                    ORDER BY valor DESC
+                """, (anio,))
+
+                datos = cursor.fetchall()
+
+        return {
+            "entidad": "Puebla",
+            "anio": anio,
+            "categorias": datos,
+            "total_categorias": len(datos)
+        }
+
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error))
+
+
+@app.get("/tratamientos", tags=["Estadisticas"])
+def obtener_tratamientos(anio: int = 2025):
+    try:
+        with obtener_conexion() as conexion:
+            with conexion.cursor() as cursor:
+                cursor.execute("""
+                    SELECT
+                        municipio,
+                        anio,
+                        indicador AS tratamiento,
+                        valor::float AS casos
+                    FROM estadisticas_municipales
+                    WHERE anio = %s
+                      AND indicador LIKE 'Plan de tratamiento:%%'
+                    ORDER BY valor DESC
+                """, (anio,))
+
+                datos = cursor.fetchall()
+
+        return {
+            "entidad": "Puebla",
+            "anio": anio,
+            "tratamientos": datos
+        }
+
+    except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error))

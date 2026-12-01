@@ -44,12 +44,22 @@ services:
     restart: unless-stopped
     environment:
       CNN_URL: http://ml-cnn:8000
+      S3_BUCKET: webserver-m4-bucket-2026
+      AWS_DEFAULT_REGION: us-east-1
+      CNN_BINARIA_URL: http://ml-cnn-binaria:8000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "127.0.0.1:8002:8000"
     depends_on:
       postgres:
         condition: service_healthy
       ml-cnn:
+        condition: service_started
+      ml-cnn-binaria:
         condition: service_started
 
   ml-cnn:
@@ -60,11 +70,27 @@ services:
     container_name: cancer_ml_cnn
     restart: unless-stopped
     environment:
-      MODEL_PATH: /models/mejor_modelo.keras
+      MODEL_PATH: /models/modelo_mobilenetv2.keras
     volumes:
       - ../../ml/cnn/resultados:/models:ro
     ports:
       - "127.0.0.1:8003:8000"
+
+
+  ml-cnn-binaria:
+    build:
+      context: ../..
+      dockerfile: ml/cnn/Dockerfile
+    image: cancer-ml-cnn:1.0
+    container_name: cancer_ml_cnn_binaria
+    restart: unless-stopped
+    command: ["uvicorn", "app.main_binaria:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      MODEL_PATH: /models/modelo_breakhis.keras
+    volumes:
+      - ../../ml/cnn/resultados:/models:ro
+    ports:
+      - "127.0.0.1:8004:8000"
 
 volumes:
   postgres_data:

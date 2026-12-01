@@ -6,6 +6,10 @@ from PIL import Image
 from io import BytesIO
 import os
 import httpx
+import psycopg
+import json
+import uuid
+import boto3
 
 app = FastAPI(
     title="API de Imágenes - Cáncer de Mama Puebla",
@@ -66,12 +70,153 @@ async def validar_imagen(archivo: UploadFile = File(...)):
 
 
 
+
+# =====================================
+# PERSISTENCIA EN POSTGRESQL
+# =====================================
+
+
+def guardar_prediccion(nombre_archivo, contenido, resultado):
+
+    with Image.open(BytesIO(contenido)) as imagen:
+        formato = imagen.format
+        ancho, alto = imagen.size
+
+    tipo = resultado["tipo_clasificacion"]
+
+    modelos = {
+        "multiclase": ("MobileNetV2 BreakHis", "MobileNetV2"),
+        "binaria": ("CNN BreakHis Binaria", "CNN propia")
+    }
+
+    if tipo not in modelos:
+        raise ValueError("Tipo de modelo no reconocido")
+
+    nombre_modelo, arquitectura = modelos[tipo]
+
+    bucket = os.getenv("S3_BUCKET")
+    region = os.getenv("AWS_DEFAULT_REGION", "us-east-1")
+
+    if not bucket:
+        raise RuntimeError("Falta configurar S3_BUCKET")
+
+    extension = ".png" if formato == "PNG" else ".jpg"
+    content_type = "image/png" if formato == "PNG" else "image/jpeg"
+
+    clave_s3 = (
+        f"sistema-cancer-mama-puebla/imagenes/"
+        f"{tipo}/{uuid.uuid4().hex}{extension}"
+    )
+
+    s3 = boto3.client("s3", region_name=region)
+
+    # Almacenar imagen original en S3
+    s3.put_object(
+        Bucket=bucket,
+        Key=clave_s3,
+        Body=contenido,
+        ContentType=content_type
+    )
+
+    configuracion = {
+        "host": os.getenv("DB_HOST", "postgres"),
+        "port": int(os.getenv("DB_PORT", "5432")),
+        "dbname": os.getenv("DB_NAME"),
+        "user": os.getenv("DB_USER"),
+        "password": os.getenv("DB_PASSWORD")
+    }
+
+    try:
+        with psycopg.connect(**configuracion) as conexion:
+            with conexion.cursor() as cursor:
+
+                cursor.execute("""
+                    SELECT id FROM modelos_ml
+                    WHERE nombre = %s AND version = %s
+                    LIMIT 1
+                """, (nombre_modelo, "1.0"))
+
+                modelo = cursor.fetchone()
+
+                if modelo:
+                    modelo_id = modelo[0]
+                else:
+                    cursor.execute("""
+                        INSERT INTO modelos_ml
+                        (nombre, version, arquitectura, framework, estado)
+                        VALUES (%s, %s, %s, %s, %s)
+                        RETURNING id
+                    """, (
+                        nombre_modelo,
+                        "1.0",
+                        arquitectura,
+                        "TensorFlow / Keras",
+                        "entrenado"
+                    ))
+                    modelo_id = cursor.fetchone()[0]
+
+                cursor.execute("""
+                    INSERT INTO imagenes_histopatologicas
+                    (nombre_archivo, formato, ancho, alto,
+                     bucket_s3, clave_s3)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    RETURNING id
+                """, (
+                    (nombre_archivo or "imagen").replace("\\x00", "")[:255],
+                    formato or "DESCONOCIDO",
+                    ancho,
+                    alto,
+                    bucket,
+                    clave_s3
+                ))
+
+                imagen_id = cursor.fetchone()[0]
+
+                cursor.execute("""
+                    INSERT INTO predicciones_imagenes
+                    (imagen_id, modelo_id, clase_predicha, probabilidades)
+                    VALUES (%s, %s, %s, %s::jsonb)
+                    RETURNING id
+                """, (
+                    imagen_id,
+                    modelo_id,
+                    resultado["prediccion_experimental"],
+                    json.dumps(resultado["probabilidades"])
+                ))
+
+                prediccion_id = cursor.fetchone()[0]
+
+    except Exception:
+        try:
+            s3.delete_object(Bucket=bucket, Key=clave_s3)
+        except Exception as error:
+            print("Error al limpiar imagen S3:", error)
+        raise
+
+    return {
+        "imagen_id": imagen_id,
+        "modelo_id": modelo_id,
+        "prediccion_id": prediccion_id,
+        "bucket_s3": bucket,
+        "clave_s3": clave_s3
+    }
+
+
 # =====================================
 # ANALISIS CON MODELO CNN
 # =====================================
 
 @app.post("/analizar-imagen")
-async def analizar_imagen(archivo: UploadFile = File(...)):
+async def analizar_imagen(
+    archivo: UploadFile = File(...),
+    modelo: str = "multiclase"
+):
+
+    if modelo not in ["binaria", "multiclase"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Selecciona binaria o multiclase."
+        )
 
     if archivo.content_type not in ["image/jpeg", "image/png"]:
         raise HTTPException(
@@ -96,7 +241,16 @@ async def analizar_imagen(archivo: UploadFile = File(...)):
             detail="El archivo no es una imagen válida"
         )
 
-    cnn_url = os.getenv("CNN_URL", "http://ml-cnn:8000")
+    if modelo == "binaria":
+        cnn_url = os.getenv(
+            "CNN_BINARIA_URL",
+            "http://ml-cnn-binaria:8000"
+        )
+    else:
+        cnn_url = os.getenv(
+            "CNN_URL",
+            "http://ml-cnn:8000"
+        )
 
     try:
         async with httpx.AsyncClient(timeout=120.0) as cliente:
@@ -112,23 +266,172 @@ async def analizar_imagen(archivo: UploadFile = File(...)):
             )
 
         if respuesta.status_code != 200:
+            print("ERROR CNN:", respuesta.text)
             raise HTTPException(
                 status_code=502,
                 detail="El servicio CNN no pudo procesar la imagen"
             )
 
+        resultado_cnn = respuesta.json()
+
+        if resultado_cnn.get("tipo_clasificacion") != modelo:
+            raise HTTPException(
+                status_code=502,
+                detail="El servicio devolvió un tipo de clasificación inesperado."
+            )
+
+        registro = guardar_prediccion(
+            archivo.filename or "imagen",
+            contenido,
+            resultado_cnn
+        )
+
         return {
-            "mensaje": "Análisis experimental completado",
+            "mensaje": "Análisis experimental completado y guardado",
             "nombre_archivo": archivo.filename,
-            "resultado_cnn": respuesta.json(),
+            "resultado_cnn": resultado_cnn,
+            "registro_base_datos": registro,
             "aviso": "Resultado experimental. No constituye un diagnóstico médico."
         }
 
-    except httpx.HTTPError:
+    except psycopg.Error as error:
+        print("ERROR POSTGRESQL:", error)
         raise HTTPException(
             status_code=503,
-            detail="No fue posible conectar con el servicio CNN"
+            detail="La CNN procesó la imagen, pero no fue posible guardar el análisis."
         )
+
+    except httpx.HTTPError as error:
+        print("ERROR CONEXION CNN:", error)
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible conectar con el servicio CNN."
+        )
+
+
+# =====================================
+# HISTORIAL DE PREDICCIONES
+# =====================================
+
+
+# =====================================
+# TRAZABILIDAD DE MODELOS ML
+# =====================================
+
+@app.get("/modelos", tags=["Modelos"])
+def obtener_modelos():
+
+    configuracion = {
+        "host": os.getenv("DB_HOST", "postgres"),
+        "port": int(os.getenv("DB_PORT", "5432")),
+        "dbname": os.getenv("DB_NAME"),
+        "user": os.getenv("DB_USER"),
+        "password": os.getenv("DB_PASSWORD")
+    }
+
+    try:
+        with psycopg.connect(**configuracion) as conexion:
+            with conexion.cursor() as cursor:
+                cursor.execute("""
+                    SELECT id, nombre, version, arquitectura,
+                           framework, dataset, tamano_entrada,
+                           hash_sha256, ruta_archivo, categorias,
+                           metricas, estado, creado_en
+                    FROM modelos_ml
+                    ORDER BY id
+                """)
+                filas = cursor.fetchall()
+
+        modelos = []
+        for f in filas:
+            modelos.append({
+                "id": f[0],
+                "nombre": f[1],
+                "version": f[2],
+                "arquitectura": f[3],
+                "framework": f[4],
+                "dataset": f[5],
+                "tamano_entrada": f[6],
+                "hash_sha256": f[7],
+                "ruta_archivo": f[8],
+                "categorias": f[9],
+                "metricas": f[10],
+                "estado": f[11],
+                "fecha_registro": f[12].isoformat() if f[12] else None
+            })
+
+        return {
+            "proyecto": "MamaCare Puebla",
+            "total_modelos": len(modelos),
+            "modelos": modelos
+        }
+
+    except psycopg.Error as error:
+        print("ERROR TRAZABILIDAD:", error)
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible consultar la trazabilidad."
+        )
+
+
+@app.get("/historial", tags=["Historial"])
+def obtener_historial():
+
+    try:
+        configuracion = {
+            "host": os.getenv("DB_HOST", "postgres"),
+            "port": int(os.getenv("DB_PORT", "5432")),
+            "dbname": os.getenv("DB_NAME"),
+            "user": os.getenv("DB_USER"),
+            "password": os.getenv("DB_PASSWORD")
+        }
+
+        with psycopg.connect(**configuracion) as conexion:
+            with conexion.cursor() as cursor:
+                cursor.execute("""
+                    SELECT
+                        p.id,
+                        i.nombre_archivo,
+                        p.clase_predicha,
+                        p.probabilidades,
+                        m.nombre,
+                        p.fecha_prediccion
+                    FROM predicciones_imagenes p
+                    INNER JOIN imagenes_histopatologicas i
+                        ON p.imagen_id = i.id
+                    INNER JOIN modelos_ml m
+                        ON p.modelo_id = m.id
+                    ORDER BY p.fecha_prediccion DESC
+                    LIMIT 50
+                """)
+
+                filas = cursor.fetchall()
+
+        registros = []
+
+        for fila in filas:
+            registros.append({
+                "id": fila[0],
+                "imagen": fila[1],
+                "clasificacion": fila[2],
+                "probabilidades": fila[3],
+                "modelo": fila[4],
+                "fecha": fila[5].isoformat() if fila[5] else None
+            })
+
+        return {
+            "proyecto": "MamaCare Puebla",
+            "total": len(registros),
+            "historial": registros
+        }
+
+    except psycopg.Error as error:
+        print("ERROR HISTORIAL:", error)
+        raise HTTPException(
+            status_code=503,
+            detail="No fue posible consultar el historial."
+        )
+
 
 def generar_documentacion(idioma):
 

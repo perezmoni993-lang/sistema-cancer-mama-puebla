@@ -1,0 +1,24 @@
+{
+    "modelo": "CNN multiclase BreakHis",
+    "categorias": [
+        "adenosis",
+        "ductal_carcinoma",
+        "fibroadenoma",
+        "lobular_carcinoma",
+        "mucinous_carcinoma",
+        "papillary_carcinoma",
+        "phyllodes_tumor",
+        "tubular_adenoma"
+    ],
+    "accuracy": 0.27407932011331443,
+    "precision_macro": 0.17231542336427824,
+    "recall_macro": 0.2626942956848834,
+    "f1_macro": 0.16425278691306966,
+    "imagenes_entrenamiento": 5192,
+    "imagenes_validacion": 1305,
+    "imagenes_prueba": 1412,
+    "tamano_imagen": "160x160",
+    "batch_size": 8,
+    "epocas_ejecutadas": 11,
+    "observacion": "Resultados experimentales; evaluar limitaciones por paciente."
+}

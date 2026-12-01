@@ -9,6 +9,7 @@ const translations = {
         welcome: "Sistema de Predicción de Cáncer de Mama para Puebla",
         description: "Plataforma para el análisis de indicadores estadísticos y la clasificación experimental de imágenes histopatológicas mediante inteligencia artificial.",
         explore: "Explorar plataforma",
+        viewStats: "Ver análisis estadístico",
         awareness: "Prevención, investigación y tecnología",
         overview: "PANEL GENERAL",
         overviewTitle: "Estado del sistema",
@@ -53,6 +54,7 @@ const translations = {
         welcome: "Breast Cancer Prediction System for Puebla",
         description: "Platform for statistical indicator analysis and experimental classification of histopathological images using artificial intelligence.",
         explore: "Explore platform",
+        viewStats: "View statistical analysis",
         awareness: "Prevention, research and technology",
         overview: "GENERAL DASHBOARD",
         overviewTitle: "System status",
@@ -203,7 +205,8 @@ imageInput.addEventListener("change", () => {
     preview.style.display = "block";
 });
 
-// Clasificación mediante la CNN
+
+// Clasificación multiclase mediante la CNN
 document.getElementById("uploadButton").addEventListener("click", async () => {
     const input = document.getElementById("imageInput");
     const result = document.getElementById("image-result");
@@ -259,75 +262,113 @@ document.getElementById("uploadButton").addEventListener("click", async () => {
 
         const cnn = data.resultado_cnn;
 
-        if (!cnn) {
-            throw new Error(t.invalid);
+        if (
+            !cnn ||
+            cnn.tipo_clasificacion !== "multiclase" ||
+            !cnn.probabilidades ||
+            cnn.numero_categorias !== 8
+        ) {
+            throw new Error("La respuesta del modelo CNN no es válida.");
         }
 
-        const esMaligno = cnn.prediccion_experimental === "maligno";
-
-        const malignidad = Number(cnn.probabilidad_malignidad) * 100;
-        const benignidad = Number(cnn.probabilidad_benignidad) * 100;
+        const confianza = Number(cnn.confianza) * 100;
 
         if (
-            !Number.isFinite(malignidad) ||
-            !Number.isFinite(benignidad)
+            !Number.isFinite(confianza) ||
+            confianza < 0 ||
+            confianza > 100 ||
+            !cnn.categoria
         ) {
-            throw new Error(t.invalid);
+            throw new Error("No se pudieron interpretar las predicciones.");
         }
 
-        const limitar = valor => Math.min(100, Math.max(0, valor));
+        const nombres = {
+            adenosis: "Adenosis",
+            ductal_carcinoma: "Carcinoma ductal",
+            fibroadenoma: "Fibroadenoma",
+            lobular_carcinoma: "Carcinoma lobulillar",
+            mucinous_carcinoma: "Carcinoma mucinoso",
+            papillary_carcinoma: "Carcinoma papilar",
+            phyllodes_tumor: "Tumor phyllodes",
+            tubular_adenoma: "Adenoma tubular"
+        };
+
+        const categorias = Object.entries(cnn.probabilidades)
+            .map(([nombre, valor]) => ({
+                nombre,
+                etiqueta: nombres[nombre] || nombre,
+                porcentaje: Number(valor) * 100
+            }))
+            .sort((a, b) => b.porcentaje - a.porcentaje);
+
+        if (
+            categorias.length !== 8 ||
+            categorias.some(c =>
+                !Number.isFinite(c.porcentaje) ||
+                c.porcentaje < 0 ||
+                c.porcentaje > 100
+            )
+        ) {
+            throw new Error("Las probabilidades del modelo no son válidas.");
+        }
+
+        const prediccion = cnn.prediccion_experimental;
 
         result.className = "result success";
 
         result.innerHTML = `
             <div class="cnn-result">
-                <h3>${t.resultTitle}</h3>
+                <h3>Resultado experimental de la CNN</h3>
 
-                <div class="prediction ${
-                    esMaligno ? "prediction-malignant" : "prediction-benign"
-                }">
-                    ${esMaligno ? t.malignant : t.benign}
+                <div class="prediction prediction-benign">
+                    ${escapeHTML(cnn.categoria)}
                 </div>
 
-                <p><strong>${t.filename}:</strong>
-                    ${escapeHTML(data.nombre_archivo)}
+                <p>
+                    <strong>Subtipo identificado:</strong>
+                    ${escapeHTML(nombres[prediccion] || cnn.categoria)}
                 </p>
 
-                <div class="probability">
-                    <div class="probability-heading">
-                        <span>${t.malignancy}</span>
-                        <strong>${malignidad.toFixed(2)}%</strong>
-                    </div>
-                    <div class="progress">
-                        <div class="progress-fill malignant-fill"
-                            style="width:${limitar(malignidad)}%">
-                        </div>
-                    </div>
-                </div>
+                <p>
+                    <strong>Nombre del archivo:</strong>
+                    ${escapeHTML(data.nombre_archivo || archivo.name)}
+                </p>
 
-                <div class="probability">
-                    <div class="probability-heading">
-                        <span>${t.benignity}</span>
-                        <strong>${benignidad.toFixed(2)}%</strong>
-                    </div>
-                    <div class="progress">
-                        <div class="progress-fill benign-fill"
-                            style="width:${limitar(benignidad)}%">
-                        </div>
-                    </div>
-                </div>
+                <details class="cnn-details">
+                    <summary>Consultar las ocho categorías evaluadas</summary>
 
-                <p><strong>${t.model}:</strong>
-                    ${escapeHTML(cnn.modelo)}
+                    <div class="cnn-details-content">
+                        ${categorias.map(c => `
+                            <div class="probability">
+                                <div class="probability-heading">
+                                    <span>${escapeHTML(c.etiqueta)}</span>
+                                    <strong>${c.porcentaje.toFixed(2)}%</strong>
+                                </div>
+                                <div class="progress">
+                                    <div class="progress-fill malignant-fill"
+                                        style="width:${c.porcentaje}%">
+                                    </div>
+                                </div>
+                            </div>
+                        `).join("")}
+                    </div>
+                </details>
+
+                <p>
+                    <strong>Modelo:</strong>
+                    ${escapeHTML(cnn.modelo || "CNN multiclase BreakHis")}
                 </p>
 
                 <p class="cnn-disclaimer">
-                    ⚠️ ${t.disclaimer}
+                    ⚠️ Resultado experimental de investigación.
+                    No constituye un diagnóstico médico ni sustituye
+                    la valoración de un especialista.
                 </p>
             </div>
         `;
 
     } catch (error) {
+        console.error("Error al analizar imagen:", error);
         result.className = "result error";
         result.textContent = error.message || t.invalid;
 
@@ -348,3 +389,188 @@ function escapeHTML(value) {
 
 setLanguage("es");
 checkConnections();
+
+
+/* ==========================================
+   DASHBOARD ESTADISTICO MAMACARE PUEBLA
+   ========================================== */
+
+async function cargarDashboardEstadistico() {
+    const chart = document.getElementById("histopathology-chart");
+    const treatmentsBox = document.getElementById("treatment-results");
+
+    if (!chart || !treatmentsBox) return;
+
+    try {
+        const [indicadoresResponse, histoResponse, treatmentResponse] =
+            await Promise.all([
+                fetch(API_STATS + "/indicadores"),
+                fetch(API_STATS + "/histopatologia?anio=2025"),
+                fetch(API_STATS + "/tratamientos?anio=2025")
+            ]);
+
+        if (!indicadoresResponse.ok ||
+            !histoResponse.ok ||
+            !treatmentResponse.ok) {
+            throw new Error("No fue posible consultar las estadísticas.");
+        }
+
+        const indicadores = await indicadoresResponse.json();
+        const histologia = await histoResponse.json();
+        const tratamientos = await treatmentResponse.json();
+
+        const total = indicadores.datos.find(
+            item => item.indicador === "Total de registros reportados"
+        );
+
+        const totalTratamientos = tratamientos.tratamientos.reduce(
+            (suma, item) => suma + Number(item.casos), 0
+        );
+
+        document.getElementById("stat-total").textContent =
+            total ? Number(total.valor).toLocaleString() : "--";
+
+        document.getElementById("stat-categories").textContent =
+            histologia.total_categorias;
+
+        document.getElementById("stat-treatments").textContent =
+            totalTratamientos.toLocaleString();
+
+        const ingles = currentLanguage === "en";
+
+        chart.innerHTML = histologia.categorias.map(item => {
+            const porcentaje = Number(item.porcentaje);
+
+            return `
+                <div class="stat-row">
+                    <div class="stat-row-heading">
+                        <span>${escapeHTML(item.categoria)}</span>
+                        <strong>
+                            ${Number(item.casos).toLocaleString()}
+                            (${porcentaje.toFixed(2)}%)
+                        </strong>
+                    </div>
+                    <div class="stat-bar">
+                        <div class="stat-bar-fill"
+                             style="width:${Math.min(100, Math.max(0, porcentaje))}%">
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        treatmentsBox.innerHTML = tratamientos.tratamientos.map(item => `
+            <div class="stat-row">
+                <div class="stat-row-heading">
+                    <span>${escapeHTML(
+                        item.tratamiento.replace("Plan de tratamiento: ", "")
+                    )}</span>
+                    <strong>${Number(item.casos).toLocaleString()}</strong>
+                </div>
+            </div>
+        `).join("");
+
+        if (ingles) {
+            chart.setAttribute("aria-label", "Histopathological distribution");
+        }
+
+    } catch (error) {
+        chart.innerHTML =
+            '<p class="statistics-error">No fue posible cargar las estadísticas. Verifica la conexión con la API.</p>';
+
+        treatmentsBox.innerHTML =
+            '<p class="statistics-error">No fue posible cargar los tratamientos.</p>';
+
+        console.error("Error en dashboard estadístico:", error);
+    }
+}
+
+document.getElementById("language").addEventListener(
+    "change",
+    cargarDashboardEstadistico
+);
+
+cargarDashboardEstadistico();
+
+
+// Clasificación mediante la CNN
+// Clasificación multiclase mediante la CNN
+
+
+// ==========================================
+// HISTORIAL DE PREDICCIONES
+// ==========================================
+
+async function cargarHistorial() {
+    const lista = document.getElementById("history-list");
+    const total = document.getElementById("history-total");
+
+    if (!lista || !total) return;
+
+    lista.innerHTML = "<p>Consultando historial...</p>";
+
+    try {
+        const respuesta = await fetch(API_IMAGES + "/historial");
+
+        if (!respuesta.ok) {
+            throw new Error("No fue posible consultar el historial.");
+        }
+
+        const datos = await respuesta.json();
+        const registros = datos.historial || [];
+
+        total.textContent = `Total de análisis: ${registros.length}`;
+
+        if (!registros.length) {
+            lista.innerHTML = "<p>Aún no existen predicciones registradas.</p>";
+            return;
+        }
+
+        lista.innerHTML = registros.map(item => {
+            const fecha = item.fecha
+                ? new Date(item.fecha).toLocaleString("es-MX")
+                : "Sin fecha";
+
+            const probabilidades = Object.entries(
+                item.probabilidades || {}
+            ).map(([nombre, valor]) => `
+                <div class="history-probability">
+                    <span>${escapeHTML(nombre)}</span>
+                    <strong>${(Number(valor) * 100).toFixed(2)}%</strong>
+                </div>
+            `).join("");
+
+            return `
+                <article class="history-card">
+                    <h3>${escapeHTML(item.imagen)}</h3>
+
+                    <p><strong>Resultado:</strong>
+                    ${escapeHTML(item.clasificacion)}</p>
+
+                    <p><strong>Modelo:</strong>
+                    ${escapeHTML(item.modelo)}</p>
+
+                    <p><strong>Fecha:</strong>
+                    ${escapeHTML(fecha)}</p>
+
+                    <details>
+                        <summary>Consultar probabilidades</summary>
+                        ${probabilidades}
+                    </details>
+                </article>
+            `;
+        }).join("");
+
+    } catch (error) {
+        total.textContent = "Error al consultar registros.";
+        lista.innerHTML = `<p>${escapeHTML(error.message)}</p>`;
+        console.error("Error en historial:", error);
+    }
+}
+
+document.getElementById("refresh-history")?.addEventListener(
+    "click",
+    cargarHistorial
+);
+
+cargarHistorial();

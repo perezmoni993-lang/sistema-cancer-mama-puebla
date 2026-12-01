@@ -1,0 +1,10 @@
+{
+    "adenosis": 0,
+    "ductal_carcinoma": 1,
+    "fibroadenoma": 2,
+    "lobular_carcinoma": 3,
+    "mucinous_carcinoma": 4,
+    "papillary_carcinoma": 5,
+    "phyllodes_tumor": 6,
+    "tubular_adenoma": 7
+}

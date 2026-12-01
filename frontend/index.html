@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema de Cáncer de Mama Puebla</title>
-    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/styles.css?v=20261130-5">
 </head>
 
 <body>
 
 <header class="header">
     <div class="brand">
-        <div class="logo">♥</div>
+        <div class="logo">MP</div>
         <div>
             <h2 data-i18n="brand">MamaCare Puebla</h2>
             <span data-i18n="subtitle">Sistema inteligente de análisis</span>
@@ -40,13 +40,14 @@
                 herramientas de inteligencia artificial.
             </p>
 
-            <a href="#analisis" class="main-button" data-i18n="explore">
-                Explorar plataforma
+            <a href="#dashboard-estadistico" class="main-button" data-i18n="viewStats">
+                Ver análisis estadístico
             </a>
         </div>
 
         <div class="hero-decoration">
-            <div class="heart">♥</div>
+            <div class="hero-mark">PUEBLA</div>
+            <span class="hero-year">2025</span>
             <p data-i18n="awareness">Prevención, investigación y tecnología</p>
         </div>
     </section>
@@ -83,7 +84,69 @@
         </div>
     </section>
 
-    <section class="section" id="analisis">
+
+<section class="section statistics-dashboard" id="dashboard-estadistico">
+    <div class="section-heading">
+        <span>DATOS ESTADÍSTICOS</span>
+        <h2>Panorama histopatológico de Puebla</h2>
+        <p>Información agregada reportada por CNEGSR, periodo 2025.</p>
+    </div>
+
+    <div class="statistics-cards">
+        <article class="stat-card">
+            <span>Registros reportados</span>
+            <strong id="stat-total">--</strong>
+            <small>Puebla · 2025</small>
+        </article>
+
+        <article class="stat-card">
+            <span>Tipos histopatológicos</span>
+            <strong id="stat-categories">--</strong>
+            <small>Categorías registradas</small>
+        </article>
+
+        <article class="stat-card">
+            <span>Planes de tratamiento</span>
+            <strong id="stat-treatments">--</strong>
+            <small>Registros reportados</small>
+        </article>
+    </div>
+
+    <div class="statistics-panel">
+        <h3>Distribución histopatológica</h3>
+        <p class="statistics-description">
+            Distribución de los registros por resultado histopatológico.
+        </p>
+        <div id="histopathology-chart" aria-live="polite">
+            Cargando información...
+        </div>
+    </div>
+
+    <div class="statistics-panel">
+        <h3>Planes de tratamiento</h3>
+        <div id="treatment-results" aria-live="polite">
+            Cargando información...
+        </div>
+    </div>
+
+    <div class="statistics-source">
+        <strong>Fuente:</strong>
+        Centro Nacional de Equidad de Género, Salud Sexual y Reproductiva
+        (CNEGSR).
+        <a href="https://www.gob.mx/salud/cnegssr/acciones-y-programas/datos-abiertos-cnegsr"
+           target="_blank" rel="noopener noreferrer">
+            Consultar fuente oficial
+        </a>
+        <p>
+            Los datos son agregados. Los registros repetidos se conservaron
+            porque la fuente no proporciona identificadores individuales.
+            No representan necesariamente pacientes únicos ni prevalencia
+            poblacional.
+        </p>
+    </div>
+</section>
+
+<section class="section" id="analisis">
         <div class="section-heading">
             <span data-i18n="analysis">ANÁLISIS</span>
             <h2 data-i18n="analysisTitle">Análisis de imágenes</h2>
@@ -115,6 +178,26 @@
         </p>
     </section>
 
+
+    <section class="section history-section" id="historial-predicciones">
+        <div class="section-heading">
+            <span>REGISTRO DEL SISTEMA</span>
+            <h2>Historial de predicciones</h2>
+            <p>Consulta los análisis realizados mediante los modelos de inteligencia artificial.</p>
+        </div>
+
+        <div class="history-toolbar">
+            <span id="history-total">Consultando registros...</span>
+            <button class="main-button" id="refresh-history" type="button">
+                Actualizar historial
+            </button>
+        </div>
+
+        <div id="history-list" aria-live="polite">
+            <p>Cargando historial...</p>
+        </div>
+    </section>
+
     <section class="section about">
         <div class="section-heading">
             <span data-i18n="about">ACERCA DEL PROYECTO</span>
@@ -134,7 +217,8 @@
     <p>© 2026 MamaCare Puebla | <span data-i18n="footer">Proyecto académico de investigación</span></p>
 </footer>
 
-<script src="js/app.js?v=20261128-2"></script>
+<script src="js/app.js?v=20261201-5"></script>
 
+<script src="js/navigation.js?v=20261201-2"></script>
 </body>
 </html>

@@ -1,0 +1,27 @@
+{
+    "proyecto": "MamaCare Puebla",
+    "fuente": "CNEGSR",
+    "periodo": 2025,
+    "entidad": "Puebla",
+    "total_registros": 220,
+    "categorias_histopatologicas": {
+        "Carcinoma Ductal Invasor": 176,
+        "Carcinoma ductal in situ": 17,
+        "Carcinoma Lobulillar Invasor": 13,
+        "Otro maligno": 4,
+        "Otro tumor epitelial": 6,
+        "Carcinoma Lobulillar in situ": 4
+    },
+    "planes_tratamiento": {
+        "Primaro": 220
+    },
+    "filas_repetidas_exactamente": 214,
+    "valores_vacios": 0,
+    "observaciones": [
+        "Se conservaron los registros repetidos.",
+        "Se conservó el valor original Primaro.",
+        "No existe identificador individual de caso.",
+        "La fuente no contiene edad, municipio ni fecha individual.",
+        "Los resultados son descriptivos."
+    ]
+}

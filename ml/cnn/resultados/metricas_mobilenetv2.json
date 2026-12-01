@@ -1,0 +1,25 @@
+{
+    "modelo": "MobileNetV2 BreakHis",
+    "categorias": [
+        "adenosis",
+        "ductal_carcinoma",
+        "fibroadenoma",
+        "lobular_carcinoma",
+        "mucinous_carcinoma",
+        "papillary_carcinoma",
+        "phyllodes_tumor",
+        "tubular_adenoma"
+    ],
+    "accuracy": 0.2507082152974504,
+    "precision_macro": 0.23224798981459926,
+    "recall_macro": 0.3305840351812213,
+    "f1_macro": 0.2412677038385823,
+    "imagenes_entrenamiento": 5192,
+    "imagenes_validacion": 1305,
+    "imagenes_prueba": 1412,
+    "tamano_imagen": "160x160",
+    "batch_size": 8,
+    "epocas_ejecutadas": 4,
+    "pesos_imagenet": true,
+    "observacion": "Clasificador experimental. No constituye diagnostico medico."
+}
