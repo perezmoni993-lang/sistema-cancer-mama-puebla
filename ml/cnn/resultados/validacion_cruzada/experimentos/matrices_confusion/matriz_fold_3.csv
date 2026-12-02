@@ -1,0 +1,9 @@
+Real / Predicho,adenosis,ductal_carcinoma,fibroadenoma,lobular_carcinoma,mucinous_carcinoma,papillary_carcinoma,phyllodes_tumor,tubular_adenoma
+adenosis,27,12,8,44,36,3,0,0
+ductal_carcinoma,47,294,67,340,183,124,52,38
+fibroadenoma,6,5,65,102,11,87,149,57
+lobular_carcinoma,1,22,20,98,53,0,0,5
+mucinous_carcinoma,1,25,31,8,15,30,43,21
+papillary_carcinoma,1,26,8,0,52,43,16,18
+phyllodes_tumor,2,0,15,20,3,8,0,12
+tubular_adenoma,3,14,16,61,8,27,10,57

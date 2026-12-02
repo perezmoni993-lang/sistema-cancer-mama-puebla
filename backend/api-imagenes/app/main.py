@@ -1,4 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
+from pydantic import BaseModel
+from typing import Any
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
@@ -21,6 +23,63 @@ app = FastAPI(
 )
 
 
+# ==========================================
+# ESQUEMAS PYDANTIC
+# ==========================================
+
+class HealthResponse(BaseModel):
+    status: str
+    servicio: str
+
+
+class ValidacionImagenResponse(BaseModel):
+    mensaje: str
+    nombre: str
+    formato: str
+    ancho: int
+    alto: int
+    clasificacion: str
+
+
+class ModeloItem(BaseModel):
+    id: int
+    nombre: str
+    version: str
+    arquitectura: str
+    framework: str
+    dataset: str
+    tamano_entrada: str
+    hash_sha256: str
+    ruta_archivo: str
+    categorias: list[str]
+    metricas: dict[str, Any]
+    estado: str
+    fecha_registro: str | None
+
+
+class ModelosResponse(BaseModel):
+    proyecto: str
+    total_modelos: int
+    modelos: list[ModeloItem]
+
+
+class PrediccionItem(BaseModel):
+    id: int
+    imagen: str
+    clasificacion: str
+    probabilidades: dict[str, float]
+    modelo: str
+    fecha: str | None
+
+
+class HistorialResponse(BaseModel):
+    proyecto: str
+    total: int
+    historial: list[PrediccionItem]
+
+
+
+
 @app.get("/")
 def inicio():
     return {
@@ -30,7 +89,7 @@ def inicio():
     }
 
 
-@app.get("/health")
+@app.get("/health", response_model=HealthResponse)
 def health():
     return {
         "status": "ok",
@@ -38,7 +97,7 @@ def health():
     }
 
 
-@app.post("/validar-imagen")
+@app.post("/validar-imagen", response_model=ValidacionImagenResponse)
 async def validar_imagen(archivo: UploadFile = File(...)):
     if archivo.content_type not in ["image/jpeg", "image/png"]:
         raise HTTPException(
@@ -318,7 +377,7 @@ async def analizar_imagen(
 # TRAZABILIDAD DE MODELOS ML
 # =====================================
 
-@app.get("/modelos", tags=["Modelos"])
+@app.get("/modelos", tags=["Modelos"], response_model=ModelosResponse)
 def obtener_modelos():
 
     configuracion = {
@@ -374,7 +433,7 @@ def obtener_modelos():
         )
 
 
-@app.get("/historial", tags=["Historial"])
+@app.get("/historial", tags=["Historial"], response_model=HistorialResponse)
 def obtener_historial():
 
     try:

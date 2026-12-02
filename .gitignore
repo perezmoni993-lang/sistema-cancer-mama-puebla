@@ -48,3 +48,9 @@ Thumbs.db
 *.swp
 *.backup*
 ml/cnn/respaldo_modelos/
+
+# Archivos auxiliares y respaldos
+/backups/
+/frontend/index.html.antes-enlace
+/ml/cnn/resultados/validacion_cruzada/divisiones_internas/
+/ml/cnn/resultados/validacion_cruzada/fold_*.csv

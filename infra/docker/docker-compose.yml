@@ -92,5 +92,21 @@ services:
     ports:
       - "127.0.0.1:8004:8000"
 
+
+  dashboard:
+    build:
+      context: ../..
+      dockerfile: dashboard/Dockerfile
+    container_name: mamacare_dashboard
+    restart: unless-stopped
+    environment:
+      API_STATS_URL: http://api-estadistica:8000
+      API_IMAGES_URL: http://api-imagenes:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      - api-estadistica
+      - api-imagenes
+
 volumes:
   postgres_data:

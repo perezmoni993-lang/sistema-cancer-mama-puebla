@@ -1,0 +1,80 @@
+{
+    "proyecto": "MamaCare Puebla",
+    "modelo": "MobileNetV2",
+    "dataset": "BreakHis",
+    "validacion": "StratifiedGroupKFold",
+    "numero_folds": 3,
+    "categorias": [
+        "adenosis",
+        "ductal_carcinoma",
+        "fibroadenoma",
+        "lobular_carcinoma",
+        "mucinous_carcinoma",
+        "papillary_carcinoma",
+        "phyllodes_tumor",
+        "tubular_adenoma"
+    ],
+    "metricas_por_fold": [
+        {
+            "fold": 1,
+            "accuracy": 0.2313670081243377,
+            "precision_macro": 0.227567735237722,
+            "recall_macro": 0.2626993513383865,
+            "f1_macro": 0.2077534777077077,
+            "imagenes_entrenamiento": 2554,
+            "imagenes_validacion": 2524,
+            "imagenes_prueba": 2831,
+            "pacientes_entrenamiento": 27,
+            "pacientes_validacion": 26,
+            "pacientes_prueba": 29,
+            "epocas_ejecutadas": 4
+        },
+        {
+            "fold": 2,
+            "accuracy": 0.21677215189873417,
+            "precision_macro": 0.17884325798239842,
+            "recall_macro": 0.21921625383134913,
+            "f1_macro": 0.16321361466824516,
+            "imagenes_entrenamiento": 2503,
+            "imagenes_validacion": 2878,
+            "imagenes_prueba": 2528,
+            "pacientes_entrenamiento": 27,
+            "pacientes_validacion": 29,
+            "pacientes_prueba": 26,
+            "epocas_ejecutadas": 4
+        },
+        {
+            "fold": 3,
+            "accuracy": 0.23490196078431372,
+            "precision_macro": 0.24035838343195448,
+            "recall_macro": 0.21637453687748126,
+            "f1_macro": 0.19391810961033673,
+            "imagenes_entrenamiento": 2763,
+            "imagenes_validacion": 2596,
+            "imagenes_prueba": 2550,
+            "pacientes_entrenamiento": 27,
+            "pacientes_validacion": 28,
+            "pacientes_prueba": 27,
+            "epocas_ejecutadas": 4
+        }
+    ],
+    "metricas_promedio": {
+        "accuracy": {
+            "promedio": 0.22768037360246185,
+            "desviacion_estandar": 0.009610720479252573
+        },
+        "precision_macro": {
+            "promedio": 0.2155897922173583,
+            "desviacion_estandar": 0.032459682746723895
+        },
+        "recall_macro": {
+            "promedio": 0.23276338068240565,
+            "desviacion_estandar": 0.02596421755316894
+        },
+        "f1_macro": {
+            "promedio": 0.1882950673287632,
+            "desviacion_estandar": 0.02279613570912388
+        }
+    },
+    "observacion": "Evaluacion experimental por paciente. No constituye diagnostico medico."
+}

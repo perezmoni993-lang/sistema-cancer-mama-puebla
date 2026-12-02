@@ -162,3 +162,89 @@ sistema-cancer-mama-puebla/
 ├── backups/
 ├── .gitignore
 └── README.md
+### 12. Endpoints de la API estadística
+
+| Método | Endpoint | Función |
+|---|---|---|
+| GET | /health | Estado del servicio |
+| GET | /health/db | Verificación de PostgreSQL |
+| GET | /indicadores | Consulta de indicadores |
+| GET | /histopatologia | Consulta histopatológica |
+| GET | /tratamientos | Consulta de tratamientos |
+
+### 13. Endpoints de la API de imágenes
+
+| Método | Endpoint | Función |
+|---|---|---|
+| GET | /health | Estado del servicio |
+| POST | /validar-imagen | Validación de imágenes |
+| POST | /analizar-imagen | Clasificación experimental |
+| GET | /historial | Consulta de predicciones |
+| GET | /modelos | Consulta de modelos registrados |
+
+### 14. Infraestructura y despliegue
+
+El sistema está desplegado en una instancia Ubuntu de AWS EC2.
+
+Los servicios se administran mediante Docker Compose y se encuentran separados en contenedores independientes.
+
+Comando de inicio:
+
+    sudo docker compose -f infra/docker/docker-compose.yml up -d
+
+Comando de verificación:
+
+    sudo docker compose -f infra/docker/docker-compose.yml ps
+
+### 15. Servicios y puertos
+
+| Servicio | Puerto |
+|---|---|
+| API Estadística | 8001 |
+| API Imágenes | 8002 |
+| CNN multiclase | 8003 |
+| CNN binaria | 8004 |
+| PostgreSQL | 5432 |
+| Dashboard | 8501 |
+
+Las APIs, los modelos y PostgreSQL utilizan puertos locales de la instancia para su comunicación.
+
+### 16. Persistencia y almacenamiento
+
+PostgreSQL almacena la información de imágenes, predicciones e identificación de modelos.
+
+AWS S3 almacena las imágenes analizadas y otros artefactos del proyecto.
+
+La trazabilidad de los modelos contempla información de versión, arquitectura, dataset y hash SHA256.
+
+### 17. Pruebas de funcionamiento
+
+Se realizaron pruebas de validación de imágenes JPG y PNG.
+
+También se comprobó el rechazo de archivos TXT.
+
+Se ejecutaron pruebas experimentales de los modelos binario y multiclase.
+
+Los resultados de las predicciones se registraron correctamente en PostgreSQL y las imágenes correspondientes se almacenaron en AWS S3.
+
+### 18. Seguridad y limitaciones
+
+- Los resultados son experimentales y no constituyen diagnósticos médicos.
+- La plataforma no sustituye la valoración de un especialista.
+- Los modelos binario y multiclase se mantienen independientes.
+- La precisión del modelo multiclase requiere mejoras y validación adicional.
+- El acceso a los servicios debe mantenerse protegido mediante la configuración de infraestructura.
+
+### 19. Trabajo futuro
+
+- Mejorar el rendimiento del modelo multiclase.
+- Ampliar los datos de entrenamiento y validación.
+- Incorporar evaluaciones externas.
+- Fortalecer los mecanismos de autenticación y control de acceso.
+- Ampliar las herramientas de análisis estadístico.
+
+### 20. Conclusión
+
+MamaCare Puebla integra procesamiento estadístico, aprendizaje profundo, almacenamiento en la nube y una arquitectura de servicios independientes.
+
+El proyecto demuestra la implementación de una plataforma experimental desplegada en AWS EC2, con persistencia en PostgreSQL y almacenamiento de imágenes en AWS S3.

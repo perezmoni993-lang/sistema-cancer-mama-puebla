@@ -1,4 +1,6 @@
 from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from typing import Any
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.openapi.utils import get_openapi
 
@@ -10,6 +12,54 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None
 )
+
+
+# ==========================================
+# ESQUEMAS PYDANTIC
+# ==========================================
+
+class IndicadorItem(BaseModel):
+    municipio: str
+    anio: int
+    indicador: str
+    valor: float | None
+    unidad: str | None
+
+
+class IndicadoresResponse(BaseModel):
+    proyecto: str
+    total_indicadores: int
+    datos: list[IndicadorItem]
+
+
+class CategoriaHistopatologica(BaseModel):
+    municipio: str
+    anio: int
+    categoria: str
+    casos: float
+    porcentaje: float
+
+
+class HistopatologiaResponse(BaseModel):
+    entidad: str
+    anio: int
+    categorias: list[CategoriaHistopatologica]
+    total_categorias: int
+
+
+class TratamientoItem(BaseModel):
+    municipio: str
+    anio: int
+    tratamiento: str
+    casos: float | None
+
+
+class TratamientosResponse(BaseModel):
+    entidad: str
+    anio: int
+    tratamientos: list[TratamientoItem]
+
+
 
 
 @app.get("/")
@@ -177,36 +227,126 @@ def docs_idioma(idioma: str):
     return pagina_swagger(idioma)
 
 # ==========================================
-# CONSULTAS ESTADISTICAS - MAMACARE PUEBLA
+
+# ==========================================
+# SQLALCHEMY ORM - MAMACARE PUEBLA
 # ==========================================
 
 import os
-import psycopg
-from psycopg.rows import dict_row
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    create_engine,
+    Integer,
+    String,
+    Numeric,
+    DateTime,
+    select,
+    text,
+    desc,
+    URL
+)
+
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    mapped_column,
+    sessionmaker
+)
 
 
-def obtener_conexion():
-    return psycopg.connect(
-        host=os.getenv("DB_HOST", "postgres"),
-        port=int(os.getenv("DB_PORT", "5432")),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        row_factory=dict_row
+# CONFIGURACION DE CONEXION
+
+DATABASE_URL = URL.create(
+    drivername="postgresql+psycopg",
+    username=os.environ["DB_USER"],
+    password=os.environ["DB_PASSWORD"],
+    host=os.environ["DB_HOST"],
+    port=int(os.environ["DB_PORT"]),
+    database=os.environ["DB_NAME"]
+)
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True
+)
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    expire_on_commit=False
+)
+
+
+# BASE ORM
+
+class Base(DeclarativeBase):
+    pass
+
+
+# MODELO DE LA TABLA EXISTENTE
+
+class EstadisticaMunicipal(Base):
+
+    __tablename__ = "estadisticas_municipales"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True
+    )
+
+    fuente_id: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True
+    )
+
+    municipio: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False
+    )
+
+    anio: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False
+    )
+
+    indicador: Mapped[str] = mapped_column(
+        String(200),
+        nullable=False
+    )
+
+    valor: Mapped[Decimal | None] = mapped_column(
+        Numeric(15, 4),
+        nullable=True
+    )
+
+    unidad: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True
+    )
+
+    creado_en: Mapped[datetime | None] = mapped_column(
+        DateTime,
+        nullable=True
     )
 
 
+# ==========================================
+# VERIFICACION DE BASE DE DATOS
+# ==========================================
+
 @app.get("/health/db", tags=["Estadisticas"])
 def verificar_base_datos():
+
     try:
-        with obtener_conexion() as conexion:
-            with conexion.cursor() as cursor:
-                cursor.execute("SELECT 1")
-                cursor.fetchone()
+        with SessionLocal() as sesion:
+            sesion.execute(text("SELECT 1"))
 
         return {
             "status": "ok",
             "database": "PostgreSQL",
+            "orm": "SQLAlchemy",
             "mensaje": "Conexion establecida correctamente"
         }
 
@@ -217,23 +357,36 @@ def verificar_base_datos():
         )
 
 
-@app.get("/indicadores", tags=["Estadisticas"])
-def obtener_indicadores():
-    try:
-        with obtener_conexion() as conexion:
-            with conexion.cursor() as cursor:
-                cursor.execute("""
-                    SELECT
-                        municipio,
-                        anio,
-                        indicador,
-                        valor::float AS valor,
-                        unidad
-                    FROM estadisticas_municipales
-                    ORDER BY anio, id
-                """)
+# ==========================================
+# INDICADORES MUNICIPALES
+# ==========================================
 
-                datos = cursor.fetchall()
+@app.get("/indicadores", tags=["Estadisticas"], response_model=IndicadoresResponse)
+def obtener_indicadores():
+
+    try:
+        with SessionLocal() as sesion:
+
+            consulta = (
+                select(EstadisticaMunicipal)
+                .order_by(
+                    EstadisticaMunicipal.anio,
+                    EstadisticaMunicipal.id
+                )
+            )
+
+            registros = sesion.scalars(consulta).all()
+
+            datos = [
+                {
+                    "municipio": r.municipio,
+                    "anio": r.anio,
+                    "indicador": r.indicador,
+                    "valor": float(r.valor) if r.valor is not None else None,
+                    "unidad": r.unidad
+                }
+                for r in registros
+            ]
 
         return {
             "proyecto": "MamaCare Puebla",
@@ -245,32 +398,54 @@ def obtener_indicadores():
         raise HTTPException(status_code=500, detail=str(error))
 
 
-@app.get("/histopatologia", tags=["Estadisticas"])
-def obtener_histopatologia(anio: int = 2025):
-    try:
-        with obtener_conexion() as conexion:
-            with conexion.cursor() as cursor:
-                cursor.execute("""
-                    SELECT
-                        municipio,
-                        anio,
-                        indicador AS categoria,
-                        valor::float AS casos,
-                        ROUND(
-                            valor * 100.0 /
-                            NULLIF(SUM(valor) OVER (), 0),
-                            2
-                        )::float AS porcentaje
-                    FROM estadisticas_municipales
-                    WHERE anio = %s
-                      AND indicador NOT IN (
-                          'Total de registros reportados'
-                      )
-                      AND indicador NOT LIKE 'Plan de tratamiento:%%'
-                    ORDER BY valor DESC
-                """, (anio,))
+# ==========================================
+# ANALISIS HISTOPATOLOGICO
+# ==========================================
 
-                datos = cursor.fetchall()
+@app.get("/histopatologia", tags=["Estadisticas"], response_model=HistopatologiaResponse)
+def obtener_histopatologia(anio: int = 2025):
+
+    try:
+        with SessionLocal() as sesion:
+
+            consulta = (
+                select(EstadisticaMunicipal)
+                .where(
+                    EstadisticaMunicipal.anio == anio,
+                    EstadisticaMunicipal.indicador !=
+                    "Total de registros reportados",
+                    ~EstadisticaMunicipal.indicador.like(
+                        "Plan de tratamiento:%"
+                    )
+                )
+                .order_by(desc(EstadisticaMunicipal.valor))
+            )
+
+            registros = sesion.scalars(consulta).all()
+
+            total = sum(
+                (r.valor or Decimal("0"))
+                for r in registros
+            )
+
+            datos = []
+
+            for r in registros:
+
+                porcentaje = (
+                    float(r.valor * 100 / total)
+                    if r.valor is not None and total != 0
+                    else None
+                )
+
+                datos.append({
+                    "municipio": r.municipio,
+                    "anio": r.anio,
+                    "categoria": r.indicador,
+                    "casos": float(r.valor) if r.valor is not None else None,
+                    "porcentaje": round(porcentaje, 2)
+                    if porcentaje is not None else None
+                })
 
         return {
             "entidad": "Puebla",
@@ -283,24 +458,38 @@ def obtener_histopatologia(anio: int = 2025):
         raise HTTPException(status_code=500, detail=str(error))
 
 
-@app.get("/tratamientos", tags=["Estadisticas"])
-def obtener_tratamientos(anio: int = 2025):
-    try:
-        with obtener_conexion() as conexion:
-            with conexion.cursor() as cursor:
-                cursor.execute("""
-                    SELECT
-                        municipio,
-                        anio,
-                        indicador AS tratamiento,
-                        valor::float AS casos
-                    FROM estadisticas_municipales
-                    WHERE anio = %s
-                      AND indicador LIKE 'Plan de tratamiento:%%'
-                    ORDER BY valor DESC
-                """, (anio,))
+# ==========================================
+# INFORMACION DE TRATAMIENTOS
+# ==========================================
 
-                datos = cursor.fetchall()
+@app.get("/tratamientos", tags=["Estadisticas"], response_model=TratamientosResponse)
+def obtener_tratamientos(anio: int = 2025):
+
+    try:
+        with SessionLocal() as sesion:
+
+            consulta = (
+                select(EstadisticaMunicipal)
+                .where(
+                    EstadisticaMunicipal.anio == anio,
+                    EstadisticaMunicipal.indicador.like(
+                        "Plan de tratamiento:%"
+                    )
+                )
+                .order_by(desc(EstadisticaMunicipal.valor))
+            )
+
+            registros = sesion.scalars(consulta).all()
+
+            datos = [
+                {
+                    "municipio": r.municipio,
+                    "anio": r.anio,
+                    "tratamiento": r.indicador,
+                    "casos": float(r.valor) if r.valor is not None else None
+                }
+                for r in registros
+            ]
 
         return {
             "entidad": "Puebla",
